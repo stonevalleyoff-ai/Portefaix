@@ -59,6 +59,13 @@ static func matiere(sorte: String) -> StandardMaterial3D:
 		"lueur":                          # ce qui luit : un écran, un voyant, une flamme (sa couleur, sans ombre)
 			im = _bruit(h, 8, 0.96, 1.0)
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		"galerie":                        # un mur de musée : une plinthe, un rail à tableaux, une corniche ; la couleur, dans les sommets
+			im = _galerie(h)
+			m.uv1_scale = Vector3(0.5, 1.0 / 3.1, 0.5)
+		"marbre":                         # un dallage de marbre en damier, veiné
+			im = _marbre(h)
+			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+			m.roughness = 0.45
 		"herbe":
 			im = _bruit(h, 32, 0.55, 1.0)
 			m.uv1_scale = Vector3(0.4, 0.4, 0.4)
@@ -126,6 +133,43 @@ static func _mailles(_h: RandomNumberGenerator) -> Image:
 		for y in 16:
 			var plein := x % 8 < 2 or y % 8 < 2
 			im.set_pixel(x, y, Color(1, 1, 1, 1) if plein else Color(0, 0, 0, 0))
+	return im
+
+
+# un mur de musée, du sol au plafond (y = 0 en haut) : la corniche, le rail à tableaux, la toile tendue, la plinthe
+static func _galerie(h: RandomNumberGenerator) -> Image:
+	var im := Image.create(32, 96, false, Image.FORMAT_RGB8)
+	for x in 32:
+		for y in 96:
+			var v := h.randf_range(0.93, 1.0)
+			if y < 4:
+				v = 1.35 if y < 3 else 0.9                  # la corniche, claire
+			elif y == 12 or y == 13:
+				v = 0.55 if y == 12 else 1.2                # le rail à tableaux
+			elif y > 89:
+				v = 0.35 if y > 90 else 0.6                 # la plinthe, sombre
+			im.set_pixel(x, y, Color(minf(v, 1.0), minf(v, 1.0), minf(v, 1.0)))
+	return im
+
+
+# un damier de marbre : des dalles claires et sombres, des veines
+static func _marbre(h: RandomNumberGenerator) -> Image:
+	var im := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for x in 64:
+		for y in 64:
+			var clair := (x / 32 + y / 32) % 2 == 0
+			var v := (1.0 if clair else 0.55) * h.randf_range(0.95, 1.0)
+			if x % 32 == 0 or y % 32 == 0:
+				v *= 0.7
+			im.set_pixel(x, y, Color(v, v, v))
+	for k in 10:                                     # des veines : de petits chemins plus sombres
+		var x := h.randi_range(0, 63)
+		var y := h.randi_range(0, 63)
+		for pas in 30:
+			var c := im.get_pixel(x, y)
+			im.set_pixel(x, y, c * 0.8)
+			x = (x + h.randi_range(-1, 1) + 64) % 64
+			y = (y + 1) % 64
 	return im
 
 

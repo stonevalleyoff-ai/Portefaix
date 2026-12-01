@@ -920,6 +920,7 @@ func _seul() -> void:
 	await _argent()
 	await _etages()
 	await _bunker()
+	await _musee()
 	jeu.retour_menu()
 	verif(jeu.etat == jeu.MENU and jeu.monde == null and jeu.joueurs.is_empty(), "et l'on revient au menu")
 
@@ -1561,6 +1562,116 @@ func _bunker() -> void:
 	jeu.doses[1] = 0.97
 	await _attendre(1.5)
 	verif(not moi.vivant and jeu.etat == jeu.FIN, "la dose pleine : le porteur meurt irradié")
+	jeu.lieu = "manoir"
+	jeu.graine = -7
+
+
+# le troisième lieu : le musée, et ses Sentinelles
+func _musee() -> void:
+	print("18. Le musée")
+	jeu.graine = 1
+	jeu.lieu = "musee"
+	jeu.lancer()
+	await _attendre(0.6)
+	jeu.repit = 1e9
+	jeu.chat.reste = 1e9
+	var m = jeu.maison
+	var moi = jeu.moi
+	var H: float = m.PAS
+	var types := {}
+	for p in m.pieces:
+		types[p.type] = true
+	verif(m.lieu == "musee" and m.niveaux == [-1, 0, 1] and m.escaliers.size() == 2 and types.has("atrium") and types.has("passerelle") and types.has("egypte") and types.has("joyaux") and types.has("coffres"),
+		"un musée : un rez-de-chaussée, un étage, un sous-sol, deux volées, un grand hall sur deux niveaux et sa galerie, une salle égyptienne, des joyaux, des coffres")
+	var joints := true
+	var cases := 0
+	for n in m.niveaux:
+		for z in m.profondeur:
+			for x in m.largeur:
+				if m.plans[n][z][x] in [".", "D", "P", "g"]:
+					cases += 1
+					joints = joints and not m.chemin(m.seuil, m.centre(Vector2i(x, z), n)).is_empty()
+	verif(joints, "ses %d cases de sol se rejoignent toutes depuis l'entrée" % cases)
+	var niveaux := {}
+	for st in jeu.sentinelles:
+		niveaux[m.niveau_de(st.global_position.y)] = true
+	jeu._niveler()
+	verif(jeu.choses.size() == 1 and jeu.sentinelles.size() == 3 and niveaux.size() == 3 and jeu.objets.size() >= 150 and jeu._mailles() < 800 and jeu.quota == R.quota(jeu.total, 1, "musee"),
+		"un fantôme, trois Sentinelles (une par niveau), %d objets, %d maillages à l'écran, un contrat de %d €" % [jeu.objets.size(), jeu._mailles(), jeu.quota])
+	# monter, et descendre, pour de bon
+	var v_haut: Dictionary = m.escalier_entre(0, 1)
+	moi.global_position = v_haut.entree + Vector3(-0.5, 0.05, 0.0)
+	moi.velocity = Vector3.ZERO
+	await _images(10)
+	var monte: bool = await _avancer(moi, 1.0, v_haut.sortie.x)
+	var en_haut: float = moi.global_position.y
+	var v_bas: Dictionary = m.escalier_entre(0, -1)
+	moi.global_position = v_bas.entree + Vector3(-0.5, 0.05, 0.0)
+	moi.velocity = Vector3.ZERO
+	await _images(10)
+	var descend: bool = await _avancer(moi, 1.0, v_bas.sortie.x)
+	verif(monte and descend and absf(en_haut - H) < 0.1 and absf(moi.global_position.y + H) < 0.1, "le porteur monte à l'étage (%.1f m), et descend au sous-sol (%.1f m)" % [en_haut, moi.global_position.y])
+	# la Sentinelle : elle ne bouge que lorsque personne ne la regarde
+	for l in m.lampes:                               # (des veilleuses qui ne grésillent pas : l'essai ne dépend pas du hasard)
+		l.genre = 4
+	var couloir: Rect2i
+	for p in m.pieces:
+		if p.type == "couloir" and p.niveau == 0:
+			couloir = p.rect
+	var zc: float = couloir.position.y + 1.0
+	var st = jeu.sentinelles[1]
+	var autre = jeu.sentinelles[0]
+	var la_haut: Vector3 = autre.global_position
+	var depart := Vector3(14.0, 0.0, zc)
+	_pilote(moi)
+	moi.global_position = Vector3(8.0, 0.05, zc)
+	var regarder := func():
+		moi.yaw = -PI * 0.5
+		moi.pitch = 0.0
+	var tourner := func():
+		moi.yaw = PI * 0.5
+		moi.pitch = 0.0
+	st.global_position = depart
+	regarder.call()
+	for s2 in jeu.sentinelles:
+		s2.eveillee = true
+	await _attendre(1.0)
+	var fige: bool = st.global_position.distance_to(depart) < 0.05 and st.vue
+	var pose_avant: int = st.pose
+	tourner.call()
+	await _attendre(0.6)
+	var avance: float = st.global_position.distance_to(depart)
+	var ailleurs: bool = st.pose != pose_avant
+	regarder.call()
+	await _attendre(0.2)
+	var ici: Vector3 = st.global_position
+	await _attendre(0.6)
+	verif(fige and avance > 1.2 and avance < 4.0 and ailleurs and st.global_position.distance_to(ici) < 0.05,
+		"regardée, dans la lumière, la Sentinelle ne bouge pas ; le porteur se retourne : elle avance (%.1f m en 0,6 s), et quand il la regarde de nouveau, elle s'est figée dans une autre pose" % avance)
+	# dans le noir, torche éteinte : on a beau la regarder, elle avance, jusqu'à être tout près
+	st.global_position = depart
+	m.lumieres(false)
+	moi.torche_voulue = false
+	await _attendre(1.5)
+	var pres: float = Vector2(st.global_position.x - moi.global_position.x, st.global_position.z - moi.global_position.z).length()
+	verif(pres < R.SENTINELLE_PRES + 0.3 and pres > R.SENTINELLE_ALLONGE and not moi.blesse, "le courant coupé, torche éteinte : on a beau la regarder, elle avance, et ne se fige qu'à deux pas (%.1f m)" % pres)
+	# la torche braquée sur elle : elle se fige
+	st.global_position = depart
+	moi.torche_voulue = true
+	await _attendre(0.8)
+	verif(st.global_position.distance_to(depart) < 0.05, "dans le noir, la torche braquée sur elle suffit à la figer")
+	# le dos tourné : elle frappe, puis reste figée
+	m.lumieres(true)
+	st.global_position = depart
+	tourner.call()
+	var t0 := Time.get_ticks_msec()
+	while not moi.blesse and Time.get_ticks_msec() - t0 < 4000:
+		await get_tree().physics_frame
+	await _attendre(0.3)
+	verif(moi.blesse and moi.vivant and st._repos > 0.0 and jeu.ui._trouble.visible, "le dos tourné : elle le rattrape et le touche (%.1f s) : peur bleue, et elle reste figée un moment" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	verif(autre.global_position.distance_to(la_haut) < 0.05, "la Sentinelle de l'étage, elle, n'a pas bougé : chacune garde son niveau")
+	jeu.tuer(1)
+	await _attendre(0.2)
 	jeu.lieu = "manoir"
 	jeu.graine = -7
 

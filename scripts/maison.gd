@@ -42,7 +42,11 @@ const NOMS := {"cave": "la cave au rituel", "garage": "le garage", "tresor": "la
 	"palier": "l'escalier", "buanderie": "la buanderie", "chaufferie": "la chaufferie",
 	"passerelle": "la passerelle", "garde": "le poste de garde", "vestiaire": "le vestiaire", "reserve": "une réserve", "dortoir": "un dortoir", "refectoire": "le réfectoire",
 	"controle": "la salle de contrôle", "infirmerie": "l'infirmerie", "hall": "le hall des machines", "armurerie": "l'armurerie", "citerne": "les citernes",
-	"dechets": "le dépôt de déchets", "reacteur": "le réacteur"}
+	"dechets": "le dépôt de déchets", "reacteur": "le réacteur",
+	"atrium": "le grand hall", "galerie": "une galerie de peinture", "egypte": "la salle égyptienne", "sculptures": "la salle des sculptures",
+	"armures": "la salle d'armes", "mineraux": "la salle des minéraux", "boutique": "la boutique du musée", "joyaux": "la salle des joyaux",
+	"horlogerie": "l'horlogerie", "cartes": "la salle des cartes", "orient": "la salle d'Orient", "reserve_musee": "une réserve",
+	"atelier": "l'atelier de restauration", "coffres": "la salle des coffres", "archives": "les archives"}
 # le sol de chaque métier : du parquet, du carrelage
 const SOLS := {"cave": Color(0.15, 0.14, 0.15), "garage": Color(0.4, 0.4, 0.41), "tresor": Color(0.2, 0.22, 0.28), "arcade": Color(0.2, 0.1, 0.3),
 	"nains": Color(0.16, 0.4, 0.16), "trone": Color(0.45, 0.07, 0.1), "salon": Color(0.36, 0.25, 0.16), "manger": Color(0.38, 0.27, 0.17), "chambre": Color(0.4, 0.3, 0.2), "bureau": Color(0.3, 0.21, 0.14),
@@ -50,7 +54,12 @@ const SOLS := {"cave": Color(0.15, 0.14, 0.15), "garage": Color(0.4, 0.4, 0.41),
 	"couloir": Color(0.28, 0.2, 0.14), "buanderie": Color(0.42, 0.44, 0.45), "chaufferie": Color(0.24, 0.23, 0.22), "palier": Color(0.22, 0.16, 0.11),
 	"passerelle": Color(0.2, 0.2, 0.2), "garde": Color(0.36, 0.38, 0.36), "vestiaire": Color(0.34, 0.36, 0.4), "reserve": Color(0.36, 0.34, 0.3), "dortoir": Color(0.3, 0.36, 0.34),
 	"refectoire": Color(0.4, 0.38, 0.33), "controle": Color(0.24, 0.3, 0.36), "infirmerie": Color(0.46, 0.5, 0.5), "hall": Color(0.26, 0.27, 0.28), "armurerie": Color(0.3, 0.32, 0.28),
-	"citerne": Color(0.24, 0.28, 0.3), "dechets": Color(0.3, 0.36, 0.2), "reacteur": Color(0.22, 0.34, 0.24)}
+	"citerne": Color(0.24, 0.28, 0.3), "dechets": Color(0.3, 0.36, 0.2), "reacteur": Color(0.22, 0.34, 0.24),
+	"atrium": Color(0.85, 0.82, 0.76), "galerie": Color(0.42, 0.28, 0.17), "egypte": Color(0.8, 0.7, 0.5), "sculptures": Color(0.8, 0.78, 0.74),
+	"armures": Color(0.36, 0.25, 0.16), "mineraux": Color(0.6, 0.6, 0.62), "boutique": Color(0.45, 0.32, 0.2), "joyaux": Color(0.25, 0.12, 0.2),
+	"horlogerie": Color(0.4, 0.27, 0.16), "cartes": Color(0.44, 0.3, 0.18), "orient": Color(0.5, 0.18, 0.14), "reserve_musee": Color(0.38, 0.37, 0.36),
+	"atelier": Color(0.42, 0.4, 0.37), "coffres": Color(0.3, 0.32, 0.36), "archives": Color(0.36, 0.26, 0.17)}
+const MARBRE := ["atrium", "entree", "sculptures", "egypte", "mineraux", "joyaux"]      # au musée : ces sols-là sont de marbre
 const PAS := R.HAUTEUR + 0.3      # d'un plancher au suivant
 const CAGE := 10                  # la cage d'escalier, au bout du couloir : dix cases de long, quatre de large
 const PLATEAU := 0.35             # la hauteur du plancher du camion
@@ -58,6 +67,9 @@ const COUR := 14                  # les lignes de cour devant la maison, clôtur
 const PORTE_HAUT := 2.2
 
 var lieu := "manoir"              # le manoir, ou le bunker
+var socles: Array = []            # au musée : là où se tiennent les Sentinelles au début de la nuit
+var nb_fantomes := 1
+var _lits: Array = []             # tanières et socles, avant de savoir lesquels
 var tanieres: Array = []          # là où dorment les créatures : une au manoir, une par niveau enterré au bunker
 var puits: Array = []             # là où l'on voit d'un niveau à l'autre : la cage d'escalier, les halls à double hauteur (des Rect2)
 var radios: Array = []            # les zones radioactives : {rect: Rect2, niveau}
@@ -110,6 +122,8 @@ func construire(graine: int) -> void:
 		_primer(bonus_voulu)
 	elif lieu == "bunker":
 		_inventer_bunker(graine)
+	elif lieu == "musee":
+		_inventer_musee(graine)
 	else:
 		_inventer(graine)
 	plans[0] = plan
@@ -129,11 +143,14 @@ func construire(graine: int) -> void:
 	for n in niveaux:
 		_murs(n)
 	_marches()
-	if lieu == "bunker":
+	if lieu == "bunker" or lieu == "musee":
 		for n in niveaux:
 			_caillebotis(n)
 			_garde_corps(n)
-		_dehors_bunker()
+		if lieu == "bunker":
+			_dehors_bunker()
+		else:
+			_dehors_musee()
 	else:
 		_dehors()
 	if cage.size.x > 0:
@@ -259,6 +276,114 @@ func _inventer_bunker(graine: int) -> void:
 			radios.append({"rect": Rect2(piece.rect), "niveau": piece.niveau})
 
 
+# Le musée, la nuit : un rez-de-chaussée (le hall d'entrée, le grand hall au fond, les galeries), un étage (des galeries, les joyaux,
+# l'horlogerie…) et un sous-sol (les réserves, l'atelier, les coffres, les archives). Le grand hall monte sur deux niveaux : à l'étage,
+# une galerie en fait le tour, et une passerelle le traverse. Au bout du couloir, la même grande cage d'escalier qu'au bunker.
+func _inventer_musee(graine: int) -> void:
+	var h := RandomNumberGenerator.new()
+	h.seed = graine * 53 + 11
+	var L: int = [31, 33, 35][h.randi_range(0, 2)]
+	var P: int = [19, 21, 23][h.randi_range(0, 2)]
+	var c := P / 2 - 1
+	niveaux = [-1, 0, 1]
+	cage = Rect2i(L - 1, c - 2, CAGE, 6)
+	var couloir := Rect2i(1, c, L - 2, 2)
+	var aw: int = [10, 11, 12][h.randi_range(0, 2)]
+	var ax := h.randi_range(6, L - 6 - aw)
+	var atrium := Rect2i(ax, 1, aw, c - 2)          # le grand hall : au fond, au milieu, sur deux niveaux
+	var grilles_ := {}
+	var chambres_ := {}
+	for n: int in [0, 1, -1]:
+		var g: Array = []
+		for z in P:
+			var ligne: Array = []
+			for x in L + CAGE:
+				ligne.append("#")
+			g.append(ligne)
+		_creuser(g, couloir)
+		var chambres: Array = []
+		if n == -1:
+			_bande(g, h, chambres, 1, L - 2, 1, c - 2, true)
+			_bande(g, h, chambres, 1, L - 2, c + 3, P - 2, false)
+			var lieux: Array = [couloir]
+			lieux.append_array(chambres)
+			_relier(g, h, lieux, false)
+		else:
+			_bande(g, h, chambres, 1, ax - 2, 1, c - 2, true)              # au fond, de part et d'autre du hall
+			_bande(g, h, chambres, ax + aw + 1, L - 2, 1, c - 2, true)
+			if n == 0:
+				var le := h.randi_range(4, 6)
+				var ex := h.randi_range(6, L - le - 6)
+				var entree := Rect2i(ex, c + 2, le, P - c - 3)
+				_creuser(g, entree)
+				g[P - 1][ex + le / 2 - 1] = "P"
+				g[P - 1][ex + le / 2] = "P"
+				_bande(g, h, chambres, 1, ex - 2, c + 3, P - 2, false)
+				_bande(g, h, chambres, ex + le + 1, L - 2, c + 3, P - 2, false)
+				_creuser(g, atrium)
+				var lieux: Array = [couloir, entree, atrium]
+				lieux.append_array(chambres)
+				_relier(g, h, lieux, true)
+				for x in range(ax + 2, ax + aw - 2):                     # le hall s'ouvre en grand sur le couloir
+					g[c - 1][x] = "."
+				pieces.append({"type": "entree", "nom": "le hall d'entrée", "rect": entree, "niveau": 0})
+				pieces.append({"type": "atrium", "nom": NOMS["atrium"], "rect": atrium, "niveau": 0})
+			else:
+				_bande(g, h, chambres, 1, L - 2, c + 3, P - 2, false)
+				var lieux: Array = [couloir]
+				lieux.append_array(chambres)
+				_relier(g, h, lieux, false)
+				# au-dessus du hall : le vide ; une galerie qui en fait le tour, une passerelle au milieu, une porte sur le couloir
+				for z in range(atrium.position.y, atrium.end.y):
+					for x in range(atrium.position.x, atrium.end.x):
+						var bord := z == atrium.position.y or z == atrium.end.y - 1 or x == atrium.position.x or x == atrium.end.x - 1
+						g[z][x] = "g" if bord else "v"
+				var mx := atrium.position.x + atrium.size.x / 2 - 1
+				for z in range(atrium.position.y, atrium.end.y):
+					g[z][mx] = "g"
+					g[z][mx + 1] = "g"
+				g[c - 1][mx] = "D"
+				g[c - 1][mx + 1] = "D"
+				pieces.append({"type": "passerelle", "nom": "la galerie du grand hall", "rect": atrium, "niveau": 1})
+				puits.append(Rect2(atrium))
+		grilles_[n] = g
+		chambres_[n] = chambres
+	for n in niveaux:
+		var g: Array = grilles_[n]
+		_creuser_cage_bunker(g, n)
+		var lignes: Array = []
+		for ligne in g:
+			lignes.append("".join(ligne))
+		plans[n] = lignes
+		pieces.append({"type": "couloir", "nom": "le couloir" if n == 0 else ("le couloir de l'étage" if n > 0 else "le couloir du sous-sol"), "rect": couloir, "niveau": n})
+		pieces.append({"type": "palier", "nom": NOMS["palier"], "rect": cage, "niveau": n})
+		_metiers_musee(chambres_[n], n)
+	plan = plans[0]
+	var x := float(cage.position.x)
+	var z := float(cage.position.y)
+	for n: int in [1, 0]:                  # de l'étage au rez-de-chaussée, du rez-de-chaussée au sous-sol
+		var sud: bool = n % 2 == 0
+		var zc := z + (5.0 if sud else 1.0)
+		var haut := Vector3(x + (1.0 if sud else 9.0), y_de(n), zc)
+		var bas := Vector3(x + (9.0 if sud else 1.0), y_de(n - 1), zc)
+		escaliers.append({"de": n - 1, "bas": bas, "haut": haut, "rect": Rect2(x + 2.0, z + (4.0 if sud else 0.0), 6.0, 2.0), "xb": x + (8.0 if sud else 2.0), "xh": x + (2.0 if sud else 8.0)})
+
+
+func _metiers_musee(chambres: Array, n: int) -> void:
+	var ordre: Array = range(chambres.size())
+	ordre.sort_custom(func(a, b): return chambres[a].get_area() > chambres[b].get_area() or (chambres[a].get_area() == chambres[b].get_area() and a < b))
+	var suite: Array = ["galerie", "egypte", "sculptures", "armures", "mineraux", "boutique", "galerie"]
+	if n == 1:
+		suite = ["galerie", "joyaux", "horlogerie", "orient", "cartes", "galerie", "orient"]
+	elif n < 0:
+		suite = ["reserve_musee", "atelier", "coffres", "archives", "reserve_musee", "atelier"]
+	var k := 0
+	for i in ordre:
+		var metier: String = suite[k % suite.size()]
+		k += 1
+		pieces.append({"type": metier, "nom": NOMS[metier], "rect": chambres[i], "niveau": n})
+
+
 # la cage du bunker, à ce niveau : six cases de large. La volée qui descend d'ici (« v » : le vide au-dessus d'elle), celle qui arrive
 # d'en dessous (« e »), la coursive du milieu et le palier est (aux niveaux impairs, où les volées se retournent)
 func _creuser_cage_bunker(g: Array, n: int) -> void:
@@ -277,7 +402,7 @@ func _creuser_cage_bunker(g: Array, n: int) -> void:
 				var sud := r >= 4
 				if not fond and sud == pair:           # la volée qui descend d'ici
 					l = "v"
-				elif n < 0 and sud != pair:            # celle qui monte d'ici vers le niveau du dessus
+				elif n < niveaux.max() and sud != pair:      # celle qui monte d'ici vers le niveau du dessus
 					l = "e"
 			g[cage.position.y + r][cage.position.x + k] = l
 
@@ -812,12 +937,33 @@ func _process(_dt: float) -> void:
 			1:                       # un néon : il bourdonne
 				l.lumiere.light_energy = l.force * (0.94 + 0.06 * sin(t * 50.0 + l.phase))
 			2:                       # un néon qui grésille : il s'éteint par à-coups, parfois longtemps
-				var coupe := sin(t * 1.7 + l.phase) > 0.55 and sin(t * 23.0 + l.phase * 3.0) > -0.2
-				var noir := sin(t * 0.31 + l.phase * 1.7) > 0.86
-				l.lumiere.light_energy = 0.0 if (coupe or noir) else l.force * (0.8 + 0.2 * sin(t * 37.0 + l.phase))
+				l.lumiere.light_energy = 0.0 if coupee(l.phase, t) else l.force * (0.8 + 0.2 * sin(t * 37.0 + l.phase))
+			4:                       # une veilleuse : elle ne bouge pas
+				l.lumiere.light_energy = l.force
 			3:                       # un feu rouge : il tourne
 				l.lumiere.light_color = Color(1.0, 0.12, 0.08)
 				l.lumiere.light_energy = l.force * 1.3 * maxf(0.0, sin(t * 3.2 + l.phase))
+
+
+# une lampe qui grésille est-elle coupée, à cet instant ?
+static func coupee(phase: float, t: float) -> bool:
+	return (sin(t * 1.7 + phase) > 0.55 and sin(t * 23.0 + phase * 3.0) > -0.2) or sin(t * 0.31 + phase * 1.7) > 0.86
+
+
+# ce point est-il éclairé ? (une lampe de son niveau, allumée, assez près) ; au musée, les Sentinelles n'en demandent pas plus
+func eclaire(p: Vector3) -> bool:
+	if not eclairee:
+		return false
+	var n := niveau_de(p.y)
+	var t := Time.get_ticks_msec() / 1000.0
+	for l in lampes:
+		if l.niveau != n or l.genre == 3:
+			continue
+		if l.genre == 2 and coupee(l.phase, t):
+			continue
+		if l.lumiere.position.distance_to(p + Vector3(0.0, 1.2, 0.0)) < l.lumiere.omni_range * 0.85:
+			return true
+	return false
 
 
 func lumieres(oui: bool) -> void:
@@ -872,6 +1018,8 @@ func _boite(parent: Node3D, c: Vector3, t: Vector3, m: Material, solide: bool = 
 		var sorte := _matiere
 		if lieu == "bunker":                 # tout y est de béton
 			sorte = {"mur": "beton", "bois": "beton", "pierre": "beton"}.get(sorte, sorte)
+		elif lieu == "musee":                # des murs tendus de couleur
+			sorte = {"mur": "galerie"}.get(sorte, sorte)
 		var cle := "%s/%d/%d/%d" % [sorte, int(floor(c.x / 6.0)), int(round(c.y / PAS)), int(floor(c.z / 6.0))]
 		if not _pans.has(cle):
 			_pans[cle] = Boites.new()
@@ -945,7 +1093,7 @@ func _sol() -> void:
 	forme.position = Vector3(l * 0.5, -0.5, p + 60.0)
 	_decor.add_child(forme)
 	_matiere = "herbe"
-	_boite(_decor, Vector3(l * 0.5, -0.06, p + 44.9), Vector3(110.0, 0.1, 90.0), mat(Color(0.1, 0.15, 0.1) if lieu != "bunker" else Color(0.2, 0.19, 0.17)), false)          # l'herbe : devant la maison, pas dessous (elle bouchait l'escalier du sous-sol)
+	_boite(_decor, Vector3(l * 0.5, -0.06, p + 44.9), Vector3(110.0, 0.1, 90.0), mat({"bunker": Color(0.2, 0.19, 0.17), "musee": Color(0.16, 0.17, 0.15)}.get(lieu, Color(0.1, 0.15, 0.1))), false)          # l'herbe : devant la maison, pas dessous (elle bouchait l'escalier du sous-sol)
 	_matiere = "pierre"
 	_boite(_decor, Vector3(porte_x, -0.04, p + 1.0), Vector3(3.0, 0.1, 2.0), mat(Color(0.42, 0.42, 0.44)), false)            # le seuil
 	_boite(_decor, Vector3(porte_x, -0.045, p + 2.6), Vector3(3.6, 0.1, 2.6), mat(Color(0.3, 0.3, 0.32)), false)             # l'allée
@@ -959,6 +1107,8 @@ func _sol() -> void:
 		if piece.type == "passerelle":
 			continue
 		_matiere = "pierre" if piece.type in ["cuisine", "bain", "buanderie", "chaufferie", "cave", "garage", "tresor"] else "bois"      # du carrelage, de la dalle, ou du parquet
+		if lieu == "musee" and piece.type in MARBRE:
+			_matiere = "marbre"
 		_boite(_decor, Vector3(r.position.x + r.size.x * 0.5, y_de(piece.niveau) - 0.045, r.position.y + r.size.y * 0.5), Vector3(r.size.x, 0.1, r.size.y), mat(SOLS[piece.type]), false)
 	# la clôture de la cour : trois côtés
 	_matiere = "grain"
@@ -1016,6 +1166,9 @@ func _murs(n: int) -> void:
 	if lieu == "bunker":
 		mur = mat(Color(0.62, 0.63, 0.62))
 		battant = mat(Color(0.3, 0.33, 0.3))
+	elif lieu == "musee":                  # un rouge profond en bas, un vert sombre à l'étage, la pierre au sous-sol
+		mur = mat(Color(0.62, 0.27, 0.24) if n == 0 else (Color(0.3, 0.44, 0.38) if n > 0 else Color(0.6, 0.58, 0.55)))
+		battant = mat(Color(0.32, 0.2, 0.12))
 	var haut: float = R.HAUTEUR - PORTE_HAUT
 	var y := y_de(n)
 	var p: Array = plans[n]
@@ -1049,7 +1202,7 @@ func _murs(n: int) -> void:
 				for k in nz:
 					vues[Vector2i(x + i, z + k)] = true
 			_porte(Vector3(x + nx * 0.5, y + PORTE_HAUT * 0.5, z + nz * 0.5), Vector3(0.2 if debout else float(nx), PORTE_HAUT, float(nz) if debout else 0.2), battant, n)
-	if cage.size.x == 0 or lieu == "bunker":
+	if cage.size.x == 0 or lieu == "bunker" or lieu == "musee":
 		return
 	# dans la cage : une cloison entre les deux volées ; à l'étage, un garde-corps au bord du vide ; au sous-sol, le dessous des marches est clos
 	var cx := float(cage.position.x)
@@ -1180,7 +1333,7 @@ func _caillebotis(n: int) -> void:
 				k += 1
 			if k > 0:
 				var milieu := Vector3(x + k * 0.5, y - 0.04, z + 0.5)
-				grille_.ajouter(milieu, Vector3(k, 0.08, 1.0), Color(0.5, 0.52, 0.5))
+				grille_.ajouter(milieu, Vector3(k, 0.08, 1.0), Color(0.5, 0.52, 0.5) if lieu == "bunker" else Color(0.42, 0.28, 0.17))
 				var forme := CollisionShape3D.new()
 				var b := BoxShape3D.new()
 				b.size = Vector3(k, 0.08, 1.0)
@@ -1188,19 +1341,19 @@ func _caillebotis(n: int) -> void:
 				forme.position = milieu
 				_decor.add_child(forme)
 				# (une poutrelle dessous, tous les deux mètres)
-				if z % 2 == 0:
+				if z % 2 == 0 and lieu == "bunker":
 					_matiere = "metal"
 					_boite(_decor, milieu + Vector3(0, -0.14, 0), Vector3(k, 0.2, 0.12), mat(Color(0.2, 0.21, 0.22)), false)
 			x += k + 1
 	if not grille_.vide():
-		add_child(grille_.noeud("grille"))
+		add_child(grille_.noeud("grille" if lieu == "bunker" else "bois"))      # (au musée, la galerie est un vrai plancher)
 
 
 # les garde-corps : partout où le sol donne sur le vide ou sur le flanc d'une volée, sauf là où l'on s'engage dans l'escalier
 func _garde_corps(n: int) -> void:
 	var y := y_de(n)
-	var fer := mat(Color(0.75, 0.6, 0.1))
-	_matiere = "metal"
+	var fer := mat(Color(0.75, 0.6, 0.1) if lieu == "bunker" else Color(0.32, 0.22, 0.12))      # (au musée : du bois sombre, ciré)
+	_matiere = "metal" if lieu == "bunker" else "grain"
 	for z in profondeur:
 		for x in largeur:
 			if not plans[n][z][x] in [".", "g"]:
@@ -1292,6 +1445,79 @@ func _dehors_bunker() -> void:
 	add_child(deco.noeud("grain"))
 
 
+# le musée, vu de la cour : une façade de pierre claire, un portique de colonnes et son fronton, de grandes fenêtres, deux bannières,
+# deux lanternes ; une grille de fer autour de la place. Rien de tout cela n'arrête personne : c'est pour l'œil.
+func _dehors_musee() -> void:
+	var l := float(largeur)
+	var p := float(profondeur)
+	var haut: float = y_de(niveaux.max()) + R.HAUTEUR + 0.3
+	var pierre := Boites.new()
+	var deco := Boites.new()
+	var clair := Color(0.82, 0.78, 0.7)
+	var p0 := porte_x - 1.0
+	var p1 := porte_x + 1.0
+	pierre.ajouter(Vector3(p0 * 0.5, haut * 0.5, p + 0.05), Vector3(p0, haut, 0.1), clair)
+	pierre.ajouter(Vector3((p1 + l) * 0.5, haut * 0.5, p + 0.05), Vector3(l - p1, haut, 0.1), clair)
+	pierre.ajouter(Vector3(porte_x, (PORTE_HAUT + haut) * 0.5, p + 0.05), Vector3(2.0, haut - PORTE_HAUT, 0.1), clair)
+	pierre.ajouter(Vector3(l * 0.5, 0.2, p + 0.15), Vector3(l, 0.4, 0.2), clair.darkened(0.2))                 # le soubassement
+	pierre.ajouter(Vector3(l * 0.5, haut + 0.2, p + 0.1), Vector3(l + 0.4, 0.4, 0.5), clair.lightened(0.08))   # la corniche
+	pierre.ajouter(Vector3(l * 0.5, y_de(1) - 0.1, p + 0.12), Vector3(l, 0.2, 0.16), clair.darkened(0.08))      # le bandeau entre les étages
+	# les fenêtres, hautes, à petits bois ; quelques-unes laissent voir les veilleuses
+	var h := RandomNumberGenerator.new()
+	h.seed = largeur * 97 + profondeur * 3
+	var lueurs := Node3D.new()
+	add_child(lueurs)
+	for n in [0, 1]:
+		var x := 2.0
+		while x < l - 2.0:
+			if absf(x - porte_x) > 6.2:
+				var y := y_de(n) + 1.5
+				pierre.ajouter(Vector3(x, y, p + 0.11), Vector3(1.4, 2.1, 0.06), clair.darkened(0.15))
+				_boite(lueurs, Vector3(x, y, p + 0.15), Vector3(1.1, 1.8, 0.04), mat(Color(0.75, 0.82, 1.0), 0.5) if h.randf() < 0.3 else mat(Color(0.05, 0.06, 0.09)), false)
+				deco.ajouter(Vector3(x, y, p + 0.18), Vector3(0.06, 1.8, 0.04), clair.darkened(0.3))
+				deco.ajouter(Vector3(x, y + 0.3, p + 0.18), Vector3(1.1, 0.06, 0.04), clair.darkened(0.3))
+			x += 3.0
+	# le portique : six colonnes devant l'entrée, l'entablement, le fronton en escalier
+	var hc := minf(haut - 0.9, 5.4)
+	for dx: float in [-5.2, -3.4, -1.8, 1.8, 3.4, 5.2]:
+		var cx := porte_x + dx
+		if cx < 1.0 or cx > l - 1.0:
+			continue
+		pierre.ajouter(Vector3(cx, 0.15, p + 1.9), Vector3(0.75, 0.3, 0.75), clair.darkened(0.1))
+		pierre.ajouter(Vector3(cx, hc * 0.5, p + 1.9), Vector3(0.48, hc, 0.48), clair)
+		for k in 4:                                 # ses cannelures
+			deco.ajouter(Vector3(cx + (k - 1.5) * 0.11, hc * 0.5, p + 1.65), Vector3(0.03, hc - 0.4, 0.02), clair.darkened(0.25))
+		pierre.ajouter(Vector3(cx, hc + 0.12, p + 1.9), Vector3(0.72, 0.24, 0.72), clair.lightened(0.05))
+	pierre.ajouter(Vector3(porte_x, hc + 0.5, p + 1.2), Vector3(12.0, 0.55, 1.9), clair.lightened(0.05))
+	for k in 6:                                     # le fronton : des marches de pierre qui se resserrent
+		pierre.ajouter(Vector3(porte_x, hc + 0.9 + k * 0.28, p + 1.25), Vector3(12.0 - k * 2.0, 0.28, 1.6), clair.darkened(0.03 * k))
+	deco.ajouter(Vector3(porte_x, hc + 1.2, p + 2.06), Vector3(3.2, 0.32, 0.03), Color(0.75, 0.6, 0.25))      # une plaque dorée
+	# deux bannières, rouges, entre les colonnes
+	for dx: float in [-2.6, 2.6]:
+		deco.ajouter(Vector3(porte_x + dx, hc - 1.4, p + 1.7), Vector3(0.9, 2.4, 0.04), Color(0.55, 0.08, 0.1))
+		deco.ajouter(Vector3(porte_x + dx, hc - 0.3, p + 1.68), Vector3(0.9, 0.14, 0.04), Color(0.85, 0.68, 0.25))
+	# la grille de la place : des barreaux de fer à pointes, des piliers de pierre
+	var fer := Color(0.06, 0.06, 0.07)
+	var fond := p + float(COUR) - 0.75
+	var bx := 1.0
+	while bx < l - 0.9:
+		deco.ajouter(Vector3(bx, 1.1, fond), Vector3(0.06, 2.2, 0.06), fer)
+		deco.ajouter(Vector3(bx, 2.25, fond), Vector3(0.12, 0.14, 0.12), Color(0.7, 0.55, 0.2), Basis(Vector3.UP, PI * 0.25))
+		bx += 0.4
+	deco.ajouter(Vector3(l * 0.5, 1.9, fond), Vector3(l - 2.0, 0.06, 0.05), fer)
+	deco.ajouter(Vector3(l * 0.5, 0.4, fond), Vector3(l - 2.0, 0.06, 0.05), fer)
+	add_child(pierre.noeud("pierre"))
+	add_child(deco.noeud("grain"))
+	for dx: float in [-1.5, 1.5]:                 # deux lanternes, de part et d'autre de la porte
+		_boite(self, Vector3(porte_x + dx, 2.3, p + 0.3), Vector3(0.24, 0.36, 0.24), mat(Color(1.0, 0.85, 0.55), 2.0), false)
+	var lanterne := OmniLight3D.new()
+	lanterne.position = Vector3(porte_x, 2.6, p + 1.0)
+	lanterne.light_color = Color(1.0, 0.85, 0.6)
+	lanterne.light_energy = 0.9
+	lanterne.omni_range = 7.0
+	add_child(lanterne)
+
+
 # les escaliers : une pente solide (un meuble s'y traîne, et y glisse), et des marches par-dessus pour l'œil
 func _marches() -> void:
 	for e in escaliers:
@@ -1310,7 +1536,7 @@ func _marches() -> void:
 		corps.rotation.z = angle
 		add_child(corps)
 		_boite(corps, Vector3.ZERO, Vector3(long.length(), 0.3, 2.0), mat(Color(0.2, 0.15, 0.1)))
-		var bois := mat(Color(0.42, 0.3, 0.19) if lieu != "bunker" else Color(0.32, 0.34, 0.36))
+		var bois := mat({"bunker": Color(0.32, 0.34, 0.36), "musee": Color(0.82, 0.8, 0.75)}.get(lieu, Color(0.42, 0.3, 0.19)))
 		for i in 12:
 			var f := (i + 0.5) / 12.0
 			_boite(self, Vector3(lerpf(e.xb, e.xh, f), yb + PAS * f - 0.15, z), Vector3(0.5, 0.3, 1.96), bois, false)
@@ -1335,11 +1561,12 @@ func _lampes() -> void:
 		var n := maxi(1, int(ceil(maxi(r.size.x, r.size.y) / 11.0)))
 		if piece.type == "passerelle":
 			continue
-		if lieu == "bunker" and piece.type == "palier":       # la cage : un néon sur le palier ouest, un feu rouge sur la coursive
+		if (lieu == "bunker" or lieu == "musee") and piece.type == "palier":       # la cage : un néon sur le palier ouest, un feu rouge sur la coursive
 			_lampe(Vector2(r.position.x + 1.0, r.position.y + 3.0), piece.niveau)
 			if piece.niveau % 2 != 0:
 				_lampe(Vector2(r.position.x + 5.0, r.position.y + 3.0), piece.niveau)
-				lampes[lampes.size() - 1].genre = 3
+				if lieu == "bunker":
+					lampes[lampes.size() - 1].genre = 3
 				_lampe(Vector2(r.end.x - 1.0, r.position.y + 3.0), piece.niveau)
 			continue
 		if piece.type == "palier":             # une lampe à chaque palier
@@ -1366,6 +1593,14 @@ func _lampes() -> void:
 					lampe.ampoule.position.y = lampe.lumiere.position.y + 0.3
 					lampe.lumiere.omni_range = 12.0
 					lampe.lumiere.light_energy = 2.2
+			elif lieu == "musee" and piece.type == "atrium":      # le grand hall : sa lampe est tout en haut, sous la verrière
+				var lampe: Dictionary = lampes[lampes.size() - 1]
+				lampe.lumiere.position.y = y_de(piece.niveau + 1) + R.HAUTEUR - 0.6
+				lampe.ampoule.position.y = lampe.lumiere.position.y + 0.3
+				lampe.lumiere.omni_range = 13.0
+				lampe.lumiere.light_energy = 1.8
+				lampe.lumiere.light_color = Color(0.7, 0.8, 1.0)        # (la lune, par la verrière)
+				lampe.genre = 4
 			elif piece.niveau < 0:           # au sous-sol, on y voit moins
 				lampes[lampes.size() - 1].lumiere.light_energy = 1.1
 
@@ -1388,7 +1623,12 @@ func _lampe(p: Vector2, n: int) -> void:
 	a.layers = couche(n)
 	add_child(a)
 	var genre := 0                     # 0 : une lampe qui vacille à peine ; au bunker, 1 : un néon ; 2 : un néon qui grésille ; 3 : un feu rouge qui tourne
-	if lieu == "bunker":
+	if lieu == "musee":                  # les veilleuses du musée : une lumière froide, qui ne bouge pas ; une sur quatre grésille
+		var tire := (int(p.x * 7.0 + p.y * 13.0) + n * 5) % 8
+		genre = 2 if tire < 2 else 4
+		l.light_color = Color(0.85, 0.9, 1.0)
+		l.light_energy = 1.4
+	elif lieu == "bunker":
 		var tire := (int(p.x * 7.0 + p.y * 13.0) + n * 5) % 10
 		genre = 2 if tire < 3 else 1
 		l.light_color = Color(0.8, 0.95, 1.0)
@@ -1500,13 +1740,26 @@ func _grille(n: int) -> void:
 # la tanière : le milieu de la pièce la plus loin de l'entrée, par le chemin
 func _tanier() -> void:
 	tanieres = []
+	socles = []
+	_lits = []
 	_antres = []
-	for etage in ([-1, -2, -3] if lieu == "bunker" else [99]):      # au bunker : une par niveau enterré, la plus loin de l'escalier
+	var fantomes: Array = [99]             # au manoir : une seule, n'importe où
+	var statues: Array = []
+	if lieu == "bunker":                   # au bunker : une par niveau enterré
+		fantomes = [-1, -2, -3]
+	elif lieu == "musee":                  # au musée : le fantôme aux réserves ; une Sentinelle à chaque niveau
+		fantomes = [-1]
+		statues = [1, 0, -1]
+	nb_fantomes = fantomes.size()
+	var prises := {}
+	for etage in fantomes + statues:       # chacune dans la pièce la plus loin de l'entrée, et pas deux dans la même
 		var loin := -1
 		var ou := Vector3.ZERO
 		var antre := [Rect2i(), 0]
 		for piece in pieces:
 			if piece.type in ["couloir", "entree", "palier", "passerelle"] or (etage != 99 and piece.niveau != etage):
+				continue
+			if prises.has("%s/%d" % [piece.rect, piece.niveau]):
 				continue
 			var r: Rect2i = piece.rect
 			var milieu := Vector3(r.position.x + r.size.x * 0.5, y_de(piece.niveau), r.position.y + r.size.y * 0.5)
@@ -1516,10 +1769,18 @@ func _tanier() -> void:
 				antre = [r, piece.niveau]
 				ou = centre(case_de(milieu), piece.niveau)
 		if loin >= 0:
-			tanieres.append(ou)
+			_lits.append(ou)
 			_antres.append(antre)
+			prises["%s/%d" % [antre[0], antre[1]]] = true
+	_ranger()
 	_antre = _antres[0][0]
 	_antre_n = _antres[0][1]
+
+
+# les lits : d'abord les tanières des fantômes, puis les socles des statues
+func _ranger() -> void:
+	tanieres = _lits.slice(0, nb_fantomes)
+	socles = _lits.slice(nb_fantomes)
 	taniere = tanieres[0]
 
 
@@ -1551,5 +1812,5 @@ func encombrer(lourds: Array, tiennent: Array = [], lourds_n: Array = [], tienne
 				var d := milieu.distance_to(Vector2(x + 0.5, z + 0.5))
 				if not prises.has(Vector3i(x, z, niv)) and d < mieux:
 					mieux = d
-					tanieres[k] = Vector3(x + 0.5, y_de(niv), z + 0.5)
-	taniere = tanieres[0]
+					_lits[k] = Vector3(x + 0.5, y_de(niv), z + 0.5)
+	_ranger()

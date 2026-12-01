@@ -107,6 +107,36 @@ func amenager(maison, hasard: RandomNumberGenerator) -> void:
 				_dechets()
 			"reacteur":
 				_reacteur()
+			"atrium":
+				_atrium()
+			"galerie":
+				_galerie()
+			"egypte":
+				_egypte()
+			"sculptures":
+				_sculptures()
+			"armures":
+				_armures()
+			"mineraux":
+				_mineraux()
+			"boutique":
+				_boutique()
+			"joyaux":
+				_joyaux()
+			"horlogerie":
+				_horlogerie()
+			"cartes":
+				_cartes()
+			"orient":
+				_orient()
+			"reserve_musee":
+				_reserve_musee()
+			"atelier":
+				_atelier()
+			"coffres":
+				_coffres()
+			"archives":
+				_archives()
 			"buanderie":
 				_buanderie()
 			"chaufferie":
@@ -269,6 +299,9 @@ func _bain() -> void:
 
 
 func _entree() -> void:
+	if m.lieu == "musee":
+		_accueil()
+		return
 	var commode := _mur("commode", [2, 3])
 	_sur(commode, "vase")
 	_mural("miroir")
@@ -278,6 +311,10 @@ func _entree() -> void:
 
 
 func _couloir() -> void:
+	if m.lieu == "musee":                        # au musée : les couloirs sont des galeries, des toiles aux murs
+		for i in 4 if _n >= 0 else 1:
+			_mural("tableau")
+		return
 	if m.lieu == "bunker":                       # au bunker : des couloirs nus, un fût ou une caisse oubliés contre un mur
 		_mur("casier")
 		_ou_il_reste("fut")
@@ -474,10 +511,226 @@ func _palier() -> void:
 	pass
 
 
+# --- le musée ---
+
+# un présentoir : un socle de bois sombre à plateau de laiton, quelque part dans la pièce ; et ce qu'on y expose
+func _expose(type: String, haut: float = 1.0) -> Dictionary:
+	var t := Vector3(0.62, haut, 0.62)
+	for k in 30:
+		var c := Vector2(h.randf_range(_r.position.x + 1.0, _r.end.x - 1.0), h.randf_range(_r.position.y + 1.0, _r.end.y - 1.0))
+		var socle := _socle(c, t, [
+			[Vector3(0, 0.05, 0), Vector3(0.6, 0.1, 0.6), Color(0.14, 0.1, 0.07)],
+			[Vector3(0, haut * 0.5, 0), Vector3(0.5, haut, 0.5), Color(0.2, 0.13, 0.08)],
+			[Vector3(0, haut - 0.03, 0), Vector3(0.62, 0.06, 0.62), Color(0.75, 0.6, 0.28)]])
+		if not socle.is_empty():
+			return _sur(socle, type)
+	return {}
+
+
+# un cordon rouge sur des poteaux de laiton, autour d'un rectangle (pour l'œil : on l'enjambe)
+func _cordon(c: Vector2, demi: Vector2) -> void:
+	var laiton := Color(0.8, 0.65, 0.3)
+	var rouge := Color(0.55, 0.06, 0.08)
+	var boites: Array = []
+	for coin: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		boites.append([Vector3(coin.x * demi.x, 0.5, coin.y * demi.y), Vector3(0.06, 1.0, 0.06), laiton])
+	boites.append([Vector3(0, 0.85, -demi.y), Vector3(demi.x * 2.0, 0.04, 0.04), rouge])
+	boites.append([Vector3(0, 0.85, demi.y), Vector3(demi.x * 2.0, 0.04, 0.04), rouge])
+	boites.append([Vector3(-demi.x, 0.85, 0), Vector3(0.04, 0.04, demi.y * 2.0), rouge])
+	boites.append([Vector3(demi.x, 0.85, 0), Vector3(0.04, 0.04, demi.y * 2.0), rouge])
+	decors.append({"pos": Vector3(c.x, _y0, c.y), "yaw": 0.0, "solide": false, "boites": boites})
+
+
+# le grand hall : un squelette de dinosaure sur son estrade, au milieu ; des statues, des banquettes, une météorite
+func _atrium() -> void:
+	var c := _r.get_center()
+	var long := _r.size.x >= _r.size.y
+	var os := Color(0.86, 0.82, 0.7)
+	var estrade := _socle(c, Vector3(4.6, 0.3, 2.0) if long else Vector3(2.0, 0.3, 4.6), [
+		[Vector3(0, 0.15, 0), Vector3(4.6, 0.3, 2.0) if long else Vector3(2.0, 0.3, 4.6), Color(0.3, 0.28, 0.26)]])
+	if not estrade.is_empty():
+		var squelette: Array = []
+		squelette.append([Vector3(-0.4, 2.3, 0), Vector3(3.2, 0.16, 0.16), os])                        # l'échine
+		for k in 11:
+			squelette.append([Vector3(-1.9 + k * 0.3, 2.42, 0), Vector3(0.08, 0.24, 0.12), os])
+		for k in 7:                                                                                     # les côtes
+			for cote: float in [-1.0, 1.0]:
+				squelette.append([Vector3(-1.2 + k * 0.3, 1.9, cote * 0.34), Vector3(0.06, 0.75, 0.06), os])
+		for k in 5:                                                                                     # le cou, qui monte
+			squelette.append([Vector3(1.3 + k * 0.24, 2.4 + k * 0.2, 0), Vector3(0.26, 0.14, 0.12), os])
+		squelette.append([Vector3(2.65, 3.45, 0), Vector3(0.7, 0.34, 0.3), os])                        # le crâne
+		squelette.append([Vector3(2.6, 3.22, 0), Vector3(0.55, 0.1, 0.24), os])
+		squelette.append([Vector3(2.55, 3.5, 0), Vector3(0.1, 0.1, 0.32), Color(0.1, 0.09, 0.08)])
+		for k in 7:                                                                                     # la queue, qui descend
+			squelette.append([Vector3(-2.1 - k * 0.24, 2.25 - k * 0.17, 0), Vector3(0.26, 0.12, 0.1 - k * 0.008), os])
+		for patte: Vector2 in [Vector2(-0.95, -0.35), Vector2(-0.95, 0.35), Vector2(0.75, -0.35), Vector2(0.75, 0.35)]:
+			squelette.append([Vector3(patte.x, 1.3, patte.y), Vector3(0.18, 2.0, 0.18), os])
+			squelette.append([Vector3(patte.x + 0.12, 0.34, patte.y), Vector3(0.4, 0.08, 0.24), os])
+		decors.append({"pos": Vector3(c.x, _y0, c.y), "yaw": 0.0 if long else PI * 0.5, "solide": false, "boites": squelette})
+		_cordon(c, Vector2(2.7, 1.4) if long else Vector2(1.4, 2.7))
+	_mur("statue_marbre")
+	_mur("statue_marbre")
+	_ou_il_reste("banc_musee")
+	_ou_il_reste("banc_musee")
+	_ou_il_reste("meteorite")
+	_expose("fossile", 0.8)
+
+
+# l'accueil : le comptoir des billets, des banquettes, un buste qui accueille
+func _accueil() -> void:
+	var bois := Color(0.3, 0.2, 0.12)
+	var comptoir := _decor_au_mur(Vector3(2.0, 1.05, 0.7), [
+		[Vector3(0, 0.5, 0), Vector3(2.0, 1.0, 0.6), bois], [Vector3(0, 1.02, 0), Vector3(2.1, 0.06, 0.7), Color(0.75, 0.6, 0.28)]])
+	_sur(comptoir, "carte_ancienne", 0.5)
+	_expose("buste", 1.1)
+	_coin("plante")
+	_coin("plante")
+	_ou_il_reste("banc_musee")
+
+
+func _galerie() -> void:
+	_mural("tableau_maitre")
+	_mural("tableau_maitre")
+	_mural("tableau")
+	_mural("tableau")
+	_mural("tableau")
+	_milieu("banc_musee", 0.0 if _r.size.x >= _r.size.y else PI * 0.5)
+	_expose("buste", 1.1)
+
+
+func _egypte() -> void:
+	var long := _r.size.x >= _r.size.y
+	var sarco := _milieu("sarcophage", PI * 0.5 if long else 0.0)
+	if not sarco.is_empty():
+		_cordon(sarco.c, Vector2(1.3, 0.6) if long else Vector2(0.6, 1.3))
+	_expose("masque_or", 1.1)
+	_expose("canope")
+	_expose("canope")
+	_coin("amphore")
+	_coin("amphore")
+
+
+func _sculptures() -> void:
+	_mur("statue_marbre")
+	_mur("statue_marbre")
+	_mur("statue_marbre")
+	_expose("buste", 1.1)
+	_expose("buste", 1.1)
+	_coin("amphore")
+
+
+func _armures() -> void:
+	_mur("armure")
+	_mur("armure")
+	_mur("armure")
+	_mural("bouclier", 1.7)
+	_mural("bouclier", 1.7)
+	_expose("epee", 0.9)
+
+
+func _mineraux() -> void:
+	_expose("geode")
+	_expose("geode")
+	_expose("fossile", 0.8)
+	_ou_il_reste("meteorite")
+	_mur("bibliotheque")
+
+
+func _boutique() -> void:
+	_mur("bibliotheque")
+	_mur("bibliotheque")
+	var comptoir := _mur("buffet")
+	_sur(comptoir, "carte_ancienne", -0.3)
+	_sur(comptoir, "canope", 0.4)
+	_ou_il_reste("globe")
+	for i in 3:
+		_ou_il_reste("carton")
+
+
+func _joyaux() -> void:
+	_tapis(_r.get_center(), Vector2(minf(_r.size.x - 1.0, 3.0), minf(_r.size.y - 1.0, 3.0)), Color(0.4, 0.05, 0.1))
+	_expose("couronne")
+	_expose("sceptre")
+	_expose("boite_bijoux")
+	_expose("boite_bijoux")
+	_mur("armure")
+
+
+func _horlogerie() -> void:
+	_mur("horloge")
+	_mur("horloge")
+	_expose("pendule")
+	_expose("pendule")
+	_expose("reveil")
+
+
+func _cartes() -> void:
+	var table := _milieu("table", 0.0 if _r.size.x >= _r.size.y else PI * 0.5)
+	_sur(table, "carte_ancienne", -0.3)
+	_sur(table, "carte_ancienne", 0.35)
+	_coin("globe")
+	_coin("globe")
+	_mur("bibliotheque")
+
+
+func _orient() -> void:
+	_expose("vase_ming")
+	_mural("estampe", 1.6)
+	_mural("estampe", 1.6)
+	_coin("vase")
+	_coin("plante")
+	_milieu("banc_musee", 0.0 if _r.size.x >= _r.size.y else PI * 0.5)
+
+
+func _reserve_musee() -> void:
+	_mur("bibliotheque")
+	for i in 3:
+		_ou_il_reste("caisse_transport")
+	_ou_il_reste("statue_marbre")
+	_ou_il_reste("tableau")
+	for i in 3:
+		_ou_il_reste("carton")
+
+
+func _atelier() -> void:
+	var etabli := _mur("bureau")
+	_sur(etabli, "caisse_outils")
+	_ou_il_reste("chevalet")
+	_ou_il_reste("chevalet")
+	_ou_il_reste("tableau")
+	_ou_il_reste("buste")
+	_ou_il_reste("bidon")
+
+
+func _coffres() -> void:
+	var coffre := _mur("coffre_fort")
+	_sur(coffre, "lingot")
+	_mur("coffre_fort")
+	_ou_il_reste("lingot")
+	_ou_il_reste("boite_bijoux")
+
+
+func _archives() -> void:
+	_mur("bibliotheque")
+	_mur("bibliotheque")
+	_mur("bibliotheque")
+	var bureau := _mur("bureau")
+	_devant(bureau, "chaise", 0.75)
+	_ou_il_reste("carte_ancienne")
+	_ou_il_reste("carte_ancienne")
+	for i in 3:
+		_ou_il_reste("carton")
+
+
 # --- le bunker ---
 
 # au bout de la passerelle, sur la plate-forme : ce qu'on y a monté, et oublié
 func _passerelle() -> void:
+	if m.lieu == "musee":                        # la galerie du grand hall : deux amphores dans les angles du fond
+		for k in 2:
+			var c := Vector2(_r.position.x + 0.5 + k * (_r.size.x - 1.0), _r.position.y + 0.5)
+			objets.append({"type": "amphore", "pos": Vector3(c.x, _y0 + _t("amphore").y * 0.5 + 0.03, c.y), "yaw": 0.0, "accroche": false, "bonus": false})
+		return
 	var y := 0.0
 	for k in 2:
 		var c := Vector2(_r.position.x + 1.0 + k * (_r.size.x - 2.0), _r.position.y + 1.0)

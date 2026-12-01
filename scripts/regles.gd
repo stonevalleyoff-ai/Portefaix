@@ -124,7 +124,9 @@ const SABOTAGES := {
 const CONTRAT := {
 	"manoir": {"base": 2000, "prime": 0.10, "dit": "une seule chose y dort"},
 	"bunker": {"base": 1600, "prime": 0.30, "dit": "difficile : trois créatures, des radiations"},
+	"musee": {"base": 1500, "prime": 0.40, "dit": "très difficile : un fantôme, et des statues qui bougent quand on ne les regarde pas"},
 }
+const LIEUX := ["manoir", "bunker", "musee"]      # dans l'ordre : le niveau 1, 2, 3
 const CONTRAT_JOUEUR := 0.75     # chaque porteur de plus ajoute les trois quarts du contrat de base
 const CONTRAT_MAX := 0.4         # jamais plus de cette part de ce qu'il y a à prendre
 
@@ -161,6 +163,15 @@ const BOUTIQUE := {
 	"trousse": {"nom": "une trousse de secours", "prix": 300, "une_fois": true, "dit": "Le premier coup du fantôme ne te blesse pas. Sert une fois."},
 	"leurre": {"nom": "un réveil à lancer", "prix": 250, "une_fois": true, "dit": "Touche G : il sonne là où tu regardes, et le fantôme y court. Sert une fois."},
 }
+# la Sentinelle (au musée) : une statue qui ne bouge que lorsque personne ne la regarde
+const SENTINELLE_VITESSE := 3.8    # quand personne ne la regarde : plus vite qu'on ne marche (3,4), moins qu'on ne court (5,6)
+const SENTINELLE_PORTEE := 16.0    # elle ne poursuit qu'un porteur de son niveau, à moins de tant de mètres
+const SENTINELLE_VUE := 30.0       # au-delà, on ne la voit plus assez pour la figer
+const SENTINELLE_CHAMP := 0.62     # dans le champ de vision : le cosinus du demi-angle (52°)
+const SENTINELLE_ALLONGE := 1.1    # d'où elle frappe
+const SENTINELLE_REPOS := 6.0      # après un coup, elle reste figée tant de secondes
+const SENTINELLE_PRES := 2.5       # de si près, on la voit même dans le noir
+
 # la radioactivité : dans une zone, la dose monte ; dehors, elle retombe lentement. Pleine, on en meurt.
 const DOSE_MORTELLE := 16.0   # secondes au cœur d'une zone, d'une traite
 const DOSE_REPOS := 60.0      # secondes pour qu'une dose pleine retombe
@@ -203,9 +214,10 @@ static func facture(recette: int, du: int, casse: int, morts: int, porteurs: int
 # l'étage et le sous-sol : ce qu'on y trouve compte pour un tiers dans le quota (il faut le descendre, ou le remonter, par l'escalier)
 const PART_ETAGES := 0.33
 # les objets précieux cachés : combien par lieu, et lesquels
-const CACHES := {"manoir": 6, "bunker": 7}
+const CACHES := {"manoir": 6, "bunker": 7, "musee": 8}
 const PRECIEUX := {"manoir": ["montre_or", "collier", "liasse", "statuette_jade", "oeuf_precieux", "diamant", "bourse_or"],
-	"bunker": ["plans_secrets", "medailles", "liasse", "montre_or", "diamant", "bourse_or", "lingot"]}
+	"bunker": ["plans_secrets", "medailles", "liasse", "montre_or", "diamant", "bourse_or", "lingot"],
+	"musee": ["diamant", "collier", "oeuf_precieux", "statuette_jade", "montre_or", "bourse_or", "medailles"]}
 const CHANCE_BONUS := 0.25
 const BONUS := ["cave", "garage", "tresor", "arcade", "nains", "trone"]
 
@@ -257,6 +269,27 @@ const CATALOGUE := {
 	"bourse_or": {"nom": "une bourse de pièces d'or", "taille": Vector3(0.16, 0.14, 0.16), "masse": 1.2, "valeur": 1000, "fragile": 0.0, "couleur": Color(0.45, 0.3, 0.18)},
 	"plans_secrets": {"nom": "des plans secrets", "taille": Vector3(0.32, 0.04, 0.24), "masse": 0.3, "valeur": 1800, "fragile": 0.2, "couleur": Color(0.85, 0.82, 0.7)},
 	"medailles": {"nom": "un écrin de médailles", "taille": Vector3(0.24, 0.06, 0.16), "masse": 0.6, "valeur": 900, "fragile": 0.1, "couleur": Color(0.25, 0.1, 0.12)},
+	# --- le musée ---
+	"sarcophage": {"nom": "un sarcophage", "taille": Vector3(0.7, 0.75, 2.0), "masse": 120.0, "valeur": 3000, "fragile": 0.3, "couleur": Color(0.78, 0.6, 0.22)},
+	"masque_or": {"nom": "un masque funéraire en or", "taille": Vector3(0.3, 0.4, 0.16), "masse": 3.0, "valeur": 4000, "fragile": 0.2, "couleur": Color(0.95, 0.75, 0.2)},
+	"canope": {"nom": "un vase canope", "taille": Vector3(0.18, 0.42, 0.18), "masse": 2.0, "valeur": 450, "fragile": 0.9, "couleur": Color(0.82, 0.77, 0.62)},
+	"buste": {"nom": "un buste de marbre", "taille": Vector3(0.45, 0.7, 0.35), "masse": 35.0, "valeur": 900, "fragile": 0.5, "couleur": Color(0.9, 0.88, 0.84)},
+	"statue_marbre": {"nom": "une statue de marbre", "taille": Vector3(0.6, 1.7, 0.5), "masse": 90.0, "valeur": 2500, "fragile": 0.5, "couleur": Color(0.92, 0.9, 0.86)},
+	"amphore": {"nom": "une amphore", "taille": Vector3(0.4, 0.8, 0.4), "masse": 12.0, "valeur": 600, "fragile": 0.9, "couleur": Color(0.68, 0.36, 0.2)},
+	"couronne": {"nom": "une couronne", "taille": Vector3(0.25, 0.18, 0.25), "masse": 1.5, "valeur": 6000, "fragile": 0.1, "couleur": Color(0.95, 0.75, 0.2)},
+	"sceptre": {"nom": "un sceptre", "taille": Vector3(0.09, 0.6, 0.09), "masse": 1.0, "valeur": 2500, "fragile": 0.1, "couleur": Color(0.95, 0.75, 0.2)},
+	"pendule": {"nom": "une pendule dorée", "taille": Vector3(0.4, 0.5, 0.2), "masse": 6.0, "valeur": 1200, "fragile": 0.6, "couleur": Color(0.85, 0.65, 0.25)},
+	"globe": {"nom": "un globe ancien", "taille": Vector3(0.5, 1.1, 0.5), "masse": 14.0, "valeur": 700, "fragile": 0.5, "couleur": Color(0.6, 0.5, 0.3)},
+	"carte_ancienne": {"nom": "une carte ancienne", "taille": Vector3(0.6, 0.1, 0.1), "masse": 0.5, "valeur": 500, "fragile": 0.3, "couleur": Color(0.85, 0.78, 0.6)},
+	"epee": {"nom": "une épée ancienne", "taille": Vector3(1.0, 0.06, 0.16), "masse": 2.0, "valeur": 800, "fragile": 0.0, "couleur": Color(0.7, 0.72, 0.76)},
+	"bouclier": {"nom": "un bouclier", "taille": Vector3(0.6, 0.6, 0.08), "masse": 6.0, "valeur": 500, "fragile": 0.1, "couleur": Color(0.5, 0.15, 0.12)},
+	"meteorite": {"nom": "une météorite", "taille": Vector3(0.6, 0.45, 0.5), "masse": 60.0, "valeur": 2200, "fragile": 0.0, "couleur": Color(0.22, 0.2, 0.2)},
+	"fossile": {"nom": "un crâne fossile", "taille": Vector3(0.7, 0.4, 0.4), "masse": 25.0, "valeur": 1500, "fragile": 0.6, "couleur": Color(0.78, 0.72, 0.58)},
+	"geode": {"nom": "une géode d'améthyste", "taille": Vector3(0.35, 0.35, 0.35), "masse": 8.0, "valeur": 900, "fragile": 0.4, "couleur": Color(0.45, 0.42, 0.4)},
+	"chevalet": {"nom": "un chevalet", "taille": Vector3(0.6, 1.6, 0.5), "masse": 8.0, "valeur": 150, "fragile": 0.3, "couleur": Color(0.55, 0.4, 0.25)},
+	"caisse_transport": {"nom": "une caisse de transport", "taille": Vector3(1.0, 0.8, 0.7), "masse": 40.0, "valeur": 300, "fragile": 0.1, "couleur": Color(0.62, 0.48, 0.3)},
+	"banc_musee": {"nom": "une banquette", "taille": Vector3(1.6, 0.45, 0.45), "masse": 30.0, "valeur": 200, "fragile": 0.2, "couleur": Color(0.45, 0.12, 0.14)},
+	"estampe": {"nom": "une estampe", "taille": Vector3(0.6, 0.8, 0.06), "masse": 2.0, "valeur": 900, "fragile": 0.7, "couleur": Color(0.15, 0.12, 0.1)},
 	# --- le bunker ---
 	"lit_camp": {"nom": "un lit de camp", "taille": Vector3(0.9, 0.5, 1.9), "masse": 22.0, "valeur": 90, "fragile": 0.2, "couleur": Color(0.3, 0.36, 0.26)},
 	"casier": {"nom": "un casier", "taille": Vector3(0.6, 1.8, 0.5), "masse": 35.0, "valeur": 150, "fragile": 0.2, "couleur": Color(0.35, 0.4, 0.42)},

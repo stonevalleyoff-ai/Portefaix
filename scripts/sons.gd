@@ -20,6 +20,7 @@ func _ready() -> void:
 	_brefs["pas"] = _wav(_frappe(0.09, 95.0, 0.5))
 	_brefs["choc"] = _wav(_frappe(0.28, 70.0, 0.7))
 	_brefs["geiger"] = _wav(_frappe(0.012, 2400.0, 1.0))
+	_brefs["pierre"] = _wav(_meule(0.45))
 	_brefs["frotte"] = _wav(_raclement(0.4))
 	_brefs["screamer"] = _wav(_hurlement(1.1))
 	_brefs["casse"] = _wav(_eclats(0.45))
@@ -110,6 +111,18 @@ func _raclement(duree: float) -> PackedFloat32Array:
 		var t := float(i) / TAUX
 		grave = lerpf(grave, _r.randf_range(-1.0, 1.0), 0.08)
 		d[i] = grave * 2.2 * sin(PI * t / duree) * (0.7 + 0.3 * sin(TAU * 23.0 * t))
+	return d
+
+
+# une statue qui bouge : de la pierre qui frotte sur la pierre, grave et granuleuse
+func _meule(duree: float) -> PackedFloat32Array:
+	var d := _vide(duree)
+	var grave := 0.0
+	for i in d.size():
+		var t := float(i) / TAUX
+		grave = lerpf(grave, _r.randf_range(-1.0, 1.0), 0.03)
+		var grain := _r.randf_range(-1.0, 1.0) * 0.25 * (0.5 + 0.5 * sin(TAU * 13.0 * t))
+		d[i] = clampf(grave * 3.0 + grain, -1.0, 1.0) * sin(PI * t / duree) * 0.8
 	return d
 
 

@@ -119,6 +119,19 @@ const verif = (c, m) => { n++; ok = ok && !!c; console.log((c ? '  ✓ ' : '  �
   verif(bunker && bunker.creatures === 3 && la.mailles > 100 && la.mailles < 800 && clarte3 > 12,
     `« ?lieu=bunker » : le bunker, ${bunker && bunker.meubles} objets, ${bunker && bunker.creatures} créatures, ${la && la.mailles} maillages, et l'image n'est pas noire (clarté ${clarte3.toFixed(0)})`);
 
+  // le troisième lieu : le musée et ses statues
+  await p.goto(BASE + '?lieu=musee&graine=1');
+  await attendre(e => e.etat === 'menu' && e.reperes.sans_compte, 90000);
+  await cliquer('sans_compte'); await cliquer('seul');
+  const musee = await attendre(e => e.etat === 'partie' && e.meubles >= 40 && e.lieu === 'musee', 40000);
+  await p.waitForTimeout(3000);
+  const vue2 = await p.screenshot();
+  const clarte4 = await p.evaluate(async octets => { const b = await createImageBitmap(new Blob([new Uint8Array(octets)], { type: 'image/png' })); const c = new OffscreenCanvas(64, 36), x = c.getContext('2d');
+    x.drawImage(b, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; }, [...vue2]);
+  const la2 = await etat();
+  verif(musee && musee.sentinelles === 3 && musee.creatures === 1 && la2.mailles > 100 && la2.mailles < 800 && clarte4 > 12,
+    `« ?lieu=musee » : le musée, ${musee && musee.meubles} objets, ${musee && musee.sentinelles} statues et un fantôme, ${la2 && la2.mailles} maillages, et l'image n'est pas noire (clarté ${clarte4.toFixed(0)})`);
+
   console.log('6. La boutique');
   await p.goto(BASE);
   await attendre(e => e.etat === 'menu' && e.reperes.sans_compte, 90000);

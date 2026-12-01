@@ -753,7 +753,7 @@ func _animer_screamer() -> void:
 
 # où l'on joue : le bouton du menu passe de l'un à l'autre
 func lieu(nom: String) -> void:
-	_b_lieu.text = "Lieu : le bunker" if nom == "bunker" else "Lieu : le manoir hanté"
+	_b_lieu.text = {"bunker": "Lieu : le bunker (niveau 2)", "musee": "Lieu : le musée (niveau 3)"}.get(nom, "Lieu : le manoir hanté (niveau 1)")
 	var c: Dictionary = R.CONTRAT.get(nom, R.CONTRAT["manoir"])
 	_b_lieu.tooltip_text = "%s. Contrat, seul : %d € (prime %d %%). Changer de lieu." % [c.dit, c.base, int(c.prime * 100)]
 

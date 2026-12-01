@@ -9,6 +9,7 @@ const Maison = preload("res://scripts/maison.gd")
 const Objet = preload("res://scripts/objet.gd")
 const Joueur = preload("res://scripts/joueur.gd")
 const Creature = preload("res://scripts/creature.gd")
+const Sentinelle = preload("res://scripts/sentinelle.gd")
 const Chat = preload("res://scripts/chat.gd")
 const Micro = preload("res://scripts/micro.gd")
 const Sons = preload("res://scripts/sons.gd")
@@ -29,6 +30,7 @@ var mon_id := 1
 var monde: Node3D
 var maison
 var chose                         # la créature (la première, s'il y en a plusieurs)
+var sentinelles: Array = []       # au musée : les statues qui ne bougent que lorsqu'on ne les regarde pas
 var choses: Array = []            # toutes : le manoir en a une, le bunker plusieurs
 var chat
 var micro
@@ -127,13 +129,15 @@ func _ready() -> void:
 	ui.vers_connexion.connect(ui.page_connexion)
 	ui.sans_compte.connect(func(): ui.menu(""))
 	ui.lieu_change.connect(func():
-		lieu = "bunker" if lieu == "manoir" else "manoir"
+		lieu = R.LIEUX[(R.LIEUX.find(lieu) + 1) % R.LIEUX.size()]
 		ui.lieu(lieu))
 	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
-		if a == "--lieu=bunker":
-			lieu = "bunker"
-	if web and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('lieu') || ''", true)) == "bunker":
-		lieu = "bunker"
+		if a.begins_with("--lieu=") and R.LIEUX.has(a.trim_prefix("--lieu=")):
+			lieu = a.trim_prefix("--lieu=")
+	if web:
+		var dit := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('lieu') || ''", true))
+		if R.LIEUX.has(dit):
+			lieu = dit
 	ui.lieu(lieu)
 	ui.vers_boutique.connect(func(): ui.boutique(bourse))
 	ui.achat.connect(func(nom: String):
@@ -435,6 +439,7 @@ func _vider() -> void:
 	maison = null
 	chose = null
 	choses = []
+	sentinelles = []
 	moi = null
 	joueurs.clear()
 	objets.clear()
@@ -487,8 +492,8 @@ func commencer(graine: int, ids: Array, pseudos: Array, ou_donc: String = "manoi
 	if graine < 0:
 		maison.bonus_voulu = bonus_voulu
 		maison.etages_voulus = etages_voulus
-	elif ou_donc == "bunker":
-		maison.lieu = "bunker"
+	elif R.LIEUX.has(ou_donc):
+		maison.lieu = ou_donc
 	maison.construire(graine)
 	_meubler(graine)
 	for k in ids.size():
@@ -498,12 +503,18 @@ func commencer(graine: int, ids: Array, pseudos: Array, ou_donc: String = "manoi
 	for k in maison.tanieres.size():           # une créature par tanière
 		var c := Creature.new()
 		c.name = "Chose" if k == 0 else "Chose%d" % k
-		c.sorte = 1 if maison.lieu == "bunker" else 0
+		c.sorte = 1 if maison.lieu == "bunker" else 0      # (au musée, le gardien est un fantôme comme celui du manoir)
 		c.taniere = maison.tanieres[k]
 		monde.add_child(c)
 		c.preparer(self)
 		choses.append(c)
 	chose = choses[0]
+	sentinelles = []
+	for k in maison.socles.size():             # au musée : une statue par socle
+		var s := Sentinelle.new()
+		monde.add_child(s)
+		s.preparer(self, maison.socles[k], k)
+		sentinelles.append(s)
 	quota = R.quota(total, ids.size(), maison.lieu)
 	temps = R.DUREE_NUIT
 	charge = 0
@@ -529,7 +540,9 @@ func commencer(graine: int, ids: Array, pseudos: Array, ou_donc: String = "manoi
 	ui.dose(0.0, 0.0, false)
 	# le contrat : ce qu'il faut charger, pour combien de porteurs, et la prime s'il est rempli
 	var contrat := "Le contrat : %d € à charger avant 6 h, %s. Rempli, l'agence ajoute %d €." % [quota, "seul" if joueurs.size() == 1 else "à %d" % joueurs.size(), R.prime_contrat(quota, maison.lieu)]
-	if maison.lieu == "bunker":
+	if maison.lieu == "musee":
+		ui.annoncer("Le musée : trois niveaux, l'escalier au bout du couloir. Ses statues ne bougent que lorsque personne ne les regarde : gardez-les à l'œil, et dans la lumière.\n%s" % contrat, 11.0)
+	elif maison.lieu == "bunker":
 		ui.annoncer("Le bunker : trois niveaux sous terre, par l'escalier au bout du couloir. Ils sont %d là-dessous. Fuyez ce qui luit en vert.\n%s" % [choses.size(), contrat], 10.0)
 	elif maison.bonus.is_empty():
 		ui.annoncer("%s\nChargez dans le camion, puis klaxonnez.%s" % [contrat, " L'escalier est au bout du couloir." if maison.niveaux.size() > 1 else ""], 9.0)
@@ -860,6 +873,12 @@ func onde_de_choc(ou: Vector3) -> void:
 		ui.annoncer("Une onde de choc !", 2.0)
 
 
+# le titre de l'écran de fin, selon le lieu
+func _titre_fin(victoire: bool) -> String:
+	var nom: String = {"bunker": "LE BUNKER", "musee": "LE MUSÉE"}.get(maison.lieu if maison != null else "manoir", "LE MANOIR")
+	return ("%s EST VIDÉ" % nom) if victoire else ("%s A GAGNÉ" % nom)
+
+
 # le fantôme vient de vous attraper : sa face vous saute au visage, et hurle
 func _screamer() -> void:
 	ui.screamer()
@@ -938,7 +957,11 @@ func objets_etat(d: PackedFloat32Array) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable")
-func partie_etat(t: float, c: int, ou: Vector3, yaw: float, mode: int, bute: bool, autres: Array = []) -> void:
+func partie_etat(t: float, c: int, ou: Vector3, yaw: float, mode: int, bute: bool, autres: Array = [], statues: Array = []) -> void:
+	for k in sentinelles.size():                  # les statues : [où, vers où, quelle pose] chacune
+		var i := k * 3
+		if i + 2 < statues.size() and typeof(statues[i]) == TYPE_VECTOR3:
+			sentinelles[k].recevoir(statues[i], float(statues[i + 1]), int(statues[i + 2]))
 	temps = t
 	charge = c
 	if chose != null:
@@ -1056,7 +1079,7 @@ func fin(victoire: bool, c: int, q: int, raison: String, facture: Dictionary = {
 		comptes += "\n" + bourse.dire()
 		_dire_bourse()
 	ui.fin("%s\n\n%s\nChargé : %d € sur %d € demandés.\n%d porteur(s) sur %d voient le jour."
-		% [("LE BUNKER EST VIDÉ" if victoire else "LE BUNKER A GAGNÉ") if maison != null and maison.lieu == "bunker" else ("LE MANOIR EST VIDÉ" if victoire else "LE MANOIR A GAGNÉ"), raison, c, q, vivants, joueurs.size()], serveur, comptes)
+		% [_titre_fin(victoire), raison, c, q, vivants, joueurs.size()], serveur, comptes)
 
 
 # --- les sabotages ---
@@ -1155,10 +1178,18 @@ func _physics_process(dt: float) -> void:
 	if chose.mode == Creature.DORT and R.DUREE_NUIT - temps > repit:
 		for c in choses:
 			c.reveiller()
-		annonce.rpc("Quelque chose s'est réveillé dans le manoir. Ça n'y voit presque pas, mais ça entend tout." if choses.size() == 1
-			else "Ils se sont réveillés, là-dessous. Ils sont %d. Ils n'y voient presque pas, mais ils entendent tout." % choses.size())
+		for s in sentinelles:
+			s.eveillee = true
+		if not sentinelles.is_empty():
+			annonce.rpc("Le gardien s'est réveillé, aux réserves. Et les statues… ne les quittez plus des yeux.")
+		elif choses.size() == 1:
+			annonce.rpc("Quelque chose s'est réveillé dans le manoir. Ça n'y voit presque pas, mais ça entend tout.")
+		else:
+			annonce.rpc("Ils se sont réveillés, là-dessous. Ils sont %d. Ils n'y voient presque pas, mais ils entendent tout." % choses.size())
 	for c in choses:
 		c.avancer(dt)
+	for s in sentinelles:
+		s.avancer(dt)
 	for qui in bras:
 		bras[qui] = [maxf(bras[qui][0] - dt, 0.0), maxf(bras[qui][1] - dt, 0.0)]
 	for qui in blessures.keys():           # la peur bleue ne passe qu'au camion : il faut y rester un moment
@@ -1217,7 +1248,10 @@ func _physics_process(dt: float) -> void:
 			var autres: Array = []
 			for k in range(1, choses.size()):
 				autres.append_array([choses[k].global_position, choses[k].rotation.y, choses[k].mode, choses[k].bute])
-			partie_etat.rpc(temps, charge, chose.global_position, chose.rotation.y, chose.mode, chose.bute, autres)
+			var statues: Array = []
+			for s in sentinelles:
+				statues.append_array(s.etat())
+			partie_etat.rpc(temps, charge, chose.global_position, chose.rotation.y, chose.mode, chose.bute, autres, statues)
 		_t_objets -= dt
 		if _t_objets <= 0.0:
 			_t_objets = 0.05
@@ -1268,7 +1302,7 @@ func _temoigner(dt: float) -> void:
 		pseudos[str(j.id)] = j.nom
 	var t := {"etat": ["menu", "salon", "partie", "fin"][etat], "connecte": compte.connecte, "pseudo": compte.nom(), "avis": ui._avis.text,
 		"refus": ui._connexion_avis.text, "a_changer": compte.a_changer, "avis_compte": compte.avis, "erreur_compte": compte.erreur, "code": salon.code, "numero": salon.numero, "membres": salon.membres, "relies": Array(multiplayer.get_peers()),
-		"hote": serveur, "regard": [snappedf(moi.yaw, 0.01), snappedf(moi.pitch, 0.01)] if moi != null else [], "joueurs": ou, "pseudos": pseudos, "meubles": objets.size(), "pieces": maison.pieces.size() if maison != null else 0, "bonus": maison.bonus if maison != null else [], "prime": prime, "caches": caches, "lieu": maison.lieu if maison != null else lieu, "creatures": choses.size(), "dose": snappedf(ma_dose, 0.01), "argent": bourse.argent, "achats": bourse.objets, "graine": graine_jouee, "mailles": _mailles(), "haut": snappedf(moi.global_position.y, 0.01) if moi != null else 0.0, "ips": Engine.get_frames_per_second(),
+		"hote": serveur, "regard": [snappedf(moi.yaw, 0.01), snappedf(moi.pitch, 0.01)] if moi != null else [], "joueurs": ou, "pseudos": pseudos, "meubles": objets.size(), "pieces": maison.pieces.size() if maison != null else 0, "bonus": maison.bonus if maison != null else [], "prime": prime, "caches": caches, "lieu": maison.lieu if maison != null else lieu, "sentinelles": sentinelles.size(), "creatures": choses.size(), "dose": snappedf(ma_dose, 0.01), "argent": bourse.argent, "achats": bourse.objets, "graine": graine_jouee, "mailles": _mailles(), "haut": snappedf(moi.global_position.y, 0.01) if moi != null else 0.0, "ips": Engine.get_frames_per_second(),
 		"bras": moi.repousse if moi != null else [], "quota": quota, "reperes": ui.reperes()}
 	if maison != null:
 		t["cage"] = [maison.cage.position.x, maison.cage.position.y, maison.cage.size.x, maison.cage.size.y]
@@ -1373,6 +1407,9 @@ func _process(dt: float) -> void:
 	for c in choses:
 		if c.mode != Creature.DORT:
 			d = minf(d, moi.global_position.distance_to(c.global_position))
+	for s in sentinelles:                  # (et les statues, une fois la nuit avancée)
+		if R.DUREE_NUIT - temps > repit:
+			d = minf(d, moi.global_position.distance_to(s.global_position))
 	_t_coeur -= dt
 	if moi.vivant and d < 10.0 and _t_coeur <= 0.0:
 		_t_coeur = remap(d, 0.0, 10.0, 0.45, 1.3)
